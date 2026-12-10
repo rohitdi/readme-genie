@@ -25,6 +25,12 @@ pip install -e ".[dev]"
 
 ## Usage
 
+In a Python project, run `readme-genie --from-pyproject` to use `[project]`
+metadata from `pyproject.toml` as prompt defaults. Add `--yes` to skip the
+prompts. Explicit `--name`, `--description`, and `--license` flags take
+precedence. If the metadata does not specify a supported license, the default
+omits the license section.
+
 Use `readme-genie --yes --template-file custom.md` to render your own Markdown. Available fields are `$name`, `$description`, `$stack`, `$features` (a Markdown list), `$install`, `$usage`, and `$license`. Write `$$` for a literal dollar sign.
 
 Run interactively:

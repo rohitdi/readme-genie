@@ -151,3 +151,47 @@ def test_custom_template_errors_preserve_output(tmp_path, capsys):
     assert main(args) == 2
     assert "unknown" in capsys.readouterr().err
     assert out.read_text(encoding="utf-8") == "original"
+
+
+@pytest.mark.parametrize("license_metadata", ['"Apache-2.0"', '{text = "Apache-2.0"}'])
+def test_from_pyproject_supplies_prompt_defaults(tmp_path, monkeypatch, license_metadata):
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(
+        '[project]\nname = "sample-package"\ndescription = "From metadata"\n'
+        f'license = {license_metadata}\n', encoding="utf-8",
+    )
+    prompts = []
+    assert main(["--from-pyproject"], input_fn=lambda prompt: prompts.append(prompt) or "") == 0
+    readme = Path("README.md").read_text(encoding="utf-8")
+    assert prompts[0] == "Project name [sample-package]: "
+    assert "# sample-package" in readme
+    assert "From metadata" in readme
+    assert "sample-package --help" in readme
+    assert "Apache-2.0 License" in readme
+
+
+def test_from_pyproject_keeps_overrides_and_omits_unsupported_license(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(
+        '[project]\nname = "metadata"\ndescription = "Metadata description"\nlicense = "BSD-3-Clause"\n',
+        encoding="utf-8",
+    )
+    assert main(["--yes", "--from-pyproject", "--name", "override",
+                 "--description", "Override description"]) == 0
+    readme = Path("README.md").read_text(encoding="utf-8")
+    assert "# override" in readme
+    assert "Override description" in readme
+    assert "override --help" in readme
+    assert "## License" not in readme
+    assert main(["--yes", "--from-pyproject", "--force", "--license", "MIT"]) == 0
+    assert "MIT License" in Path("README.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("contents", [None, "[project"])
+def test_from_pyproject_reports_input_errors_without_writing(tmp_path, monkeypatch, capsys, contents):
+    monkeypatch.chdir(tmp_path)
+    if contents is not None:
+        Path("pyproject.toml").write_text(contents, encoding="utf-8")
+    assert main(["--yes", "--from-pyproject"]) == 2
+    assert "pyproject.toml" in capsys.readouterr().err
+    assert not Path("README.md").exists()

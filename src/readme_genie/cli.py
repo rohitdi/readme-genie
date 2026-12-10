@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+import tomllib
 from pathlib import Path
 from typing import Callable
 
@@ -24,6 +25,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--output", "-o", default="README.md", help="Output file path. Default: README.md.")
     parser.add_argument("--force", "-f", action="store_true", help="Overwrite output file if it already exists.")
+    parser.add_argument(
+        "--from-pyproject", action="store_true", help="Read defaults from the current pyproject.toml.",
+    )
     parser.add_argument("--name", help="Project name.")
     parser.add_argument("--description", help="One-line project description.")
     parser.add_argument("--stack", help="Tech stack summary.")
@@ -32,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--usage", help="Usage command/example.")
     parser.add_argument("--license", dest="license_name", help=f"License ({', '.join(VALID_LICENSES)}).")
     return parser
+
+
+def _metadata_text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _prompt(label: str, default: str, input_fn: Callable[[str], str]) -> str:
@@ -68,10 +76,33 @@ def main(
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    project = {}
+    default_license = "MIT"
+    if args.from_pyproject:
+        try:
+            with Path("pyproject.toml").open("rb") as metadata:
+                project = tomllib.load(metadata).get("project", {})
+            if not isinstance(project, dict):
+                raise ValueError("[project] must be a table")
+        except (OSError, ValueError) as exc:
+            print(f"Error reading pyproject.toml: {exc}", file=sys.stderr)
+            return 2
+
+        license_metadata = project.get("license")
+        if isinstance(license_metadata, dict):
+            license_metadata = license_metadata.get("text")
+        license_text = _metadata_text(license_metadata).casefold()
+        default_license = next(
+            (license_name for license_name in VALID_LICENSES if license_name.casefold() == license_text),
+            "none",
+        )
+
     default_dir_name = Path.cwd().name or "my-project"
+    default_name = _metadata_text(project.get("name")) or default_dir_name
+    default_description = _metadata_text(project.get("description")) or "A small, useful open-source project."
     defaults = ProjectConfig(
-        name=args.name if args.name is not None else default_dir_name,
-        description=args.description if args.description is not None else "A small, useful open-source project.",
+        name=args.name if args.name is not None else default_name,
+        description=args.description if args.description is not None else default_description,
         stack=args.stack if args.stack is not None else "Python 3.11",
         features=(
             [f.strip() for f in args.features.split(",") if f.strip()]
@@ -79,8 +110,8 @@ def main(
             else ["Fast and zero-dependency", "Simple CLI interface"]
         ),
         install=args.install if args.install is not None else "pip install .",
-        usage=args.usage if args.usage is not None else f"{args.name or default_dir_name} --help",
-        license=args.license_name if args.license_name is not None else "MIT",
+        usage=args.usage if args.usage is not None else f"{args.name or default_name} --help",
+        license=args.license_name if args.license_name is not None else default_license,
     )
 
     if args.template not in TEMPLATES:

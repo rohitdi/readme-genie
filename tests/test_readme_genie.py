@@ -151,3 +151,25 @@ def test_custom_template_errors_preserve_output(tmp_path, capsys):
     assert main(args) == 2
     assert "unknown" in capsys.readouterr().err
     assert out.read_text(encoding="utf-8") == "original"
+
+
+def test_preview_prints_markdown_without_creating_output(tmp_path, capsys):
+    target = tmp_path / "not-created" / "README.md"
+    assert main(["--yes", "--preview", "--name", "Demo", "--output", str(target)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.startswith("# Demo\n")
+    assert "Generated " not in captured.out
+    assert captured.err == ""
+    assert not target.parent.exists()
+
+
+def test_preview_preserves_existing_output_and_exact_template_text(tmp_path, capsys):
+    target = tmp_path / "README.md"
+    target.write_text("original", encoding="utf-8")
+    template = tmp_path / "custom.md"
+    template.write_text("# ${name}\n\n", encoding="utf-8")
+    args = ["--yes", "--preview", "--name", "Demo", "--template-file", str(template),
+            "--output", str(target)]
+    assert main(args) == 0
+    assert capsys.readouterr().out == "# Demo\n\n"
+    assert target.read_text(encoding="utf-8") == "original"

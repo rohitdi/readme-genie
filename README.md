@@ -48,6 +48,12 @@ readme-genie --yes \
   --force
 ```
 
+Preview the Markdown without creating or overwriting a file:
+
+```bash
+readme-genie --yes --name "sample-cli" --preview
+```
+
 Sample output (`examples/sample-readme.md`):
 
 ```markdown
@@ -72,7 +78,6 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and 
 ### Good first issues
 
 1. Add a `--from-pyproject` flag that reads project name, description, and license from `pyproject.toml` as prompt defaults.
-2. Add a `--preview` flag that prints the generated Markdown to stdout without writing a file.
 
 ## Roadmap
 

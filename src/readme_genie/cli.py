@@ -23,6 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Template style ({', '.join(TEMPLATES)}). Default: standard.",
     )
     parser.add_argument("--output", "-o", default="README.md", help="Output file path. Default: README.md.")
+    parser.add_argument("--preview", action="store_true", help="Print Markdown to stdout without writing a file.")
     parser.add_argument("--force", "-f", action="store_true", help="Overwrite output file if it already exists.")
     parser.add_argument("--name", help="Project name.")
     parser.add_argument("--description", help="One-line project description.")
@@ -32,6 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--usage", help="Usage command/example.")
     parser.add_argument("--license", dest="license_name", help=f"License ({', '.join(VALID_LICENSES)}).")
     return parser
+
+
+def _input_on_stderr(prompt: str) -> str:
+    print(prompt, end="", file=sys.stderr, flush=True)
+    return input()
 
 
 def _prompt(label: str, default: str, input_fn: Callable[[str], str]) -> str:
@@ -91,7 +97,8 @@ def main(
         config = defaults
     else:
         try:
-            config = _collect_interactive(defaults, input_fn)
+            prompt_input = _input_on_stderr if args.preview and input_fn is input else input_fn
+            config = _collect_interactive(defaults, prompt_input)
         except (EOFError, KeyboardInterrupt):
             print("\nAborted.", file=sys.stderr)
             return 1
@@ -102,6 +109,10 @@ def main(
     except (OSError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
+
+    if args.preview:
+        sys.stdout.write(content)
+        return 0
 
     out_path = Path(args.output)
     if out_path.exists() and not args.force:
